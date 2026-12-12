@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isValidCheckIn(data) {
+      return data.keys().hasOnly(['id', 'at', 'eid', 'fname', 'level', 'note', 'updatedAt'])
+        && data.id is string
+        && data.eid in ['joy', 'sadness', 'anger', 'fear', 'surprise', 'disgust']
+        && data.fname is string
+        && data.fname.size() > 0
+        && data.fname.size() <= 60
+        && data.level is number
+        && data.level >= 1
+        && data.level <= 5
+        && data.at is number
+        && data.note is string
+        && data.note.size() <= 400
+        && data.updatedAt is number;
+    }
+
+    match /users/{userId}/checkins/{checkinId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidCheckIn(request.resource.data);
+    }
+
+    match /users/{userId}/meta/lessons {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
